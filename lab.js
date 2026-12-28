@@ -18,13 +18,13 @@ const Lab = (() => {
   }
   const agent = w => ({ w, y: 350, jv: 0, t: 0, vel: 0, alive: true, fit: 0 });
   const target = W => W.pipes.length > 1 && 230 > W.pipes[0].x + 104 ? W.pipes[1] : W.pipes[0];
-  function step(W, agents) {
+  function step(W, agents, action) {
     W.steps++;
     const p = target(W);
     for (const a of agents) if (a.alive) {
       let d = Math.min(a.jv * ++a.t + 1.5 * a.t * a.t, 16); if (d < 0) d -= 2;
       a.y += d; a.vel = d;
-      if (forward(a.w, [(p.top - a.y) / 200, (p.bottom - a.y) / 200, d / 16]) > 0.5) { a.jv = -10.5; a.t = 0; }
+      if (action ?? forward(a.w, [(p.top - a.y) / 200, (p.bottom - a.y) / 200, d / 16]) > 0.5) { a.jv = -10.5; a.t = 0; }
     }
     let add = false;
     for (const q of W.pipes) { q.x -= 5; if (!q.passed && q.x < 230) q.passed = add = true; }
@@ -41,16 +41,17 @@ const Lab = (() => {
   function heldOut(w, gap) {
     let solved = 0;
     for (let i = 0; i < 20; i++) { const W = world(900000 + i, gap), a = [agent(w)];
-      while (W.score < 20 && step(W, a)); solved += W.score >= 20; }
+      while (W.score < 20 && step(W, a, typeof w === "function" ? w(see(W, a[0])) : undefined)); solved += W.score >= 20; }
     return solved / 20;
   }
   function evolution(seed, randomized) {
     const r = rng(seed);
-    const E = { gen: 0, history: [], champion: null };
+    const E = { steps: 0, gen: 0, history: [], champion: null };
     let genomes = Array.from({ length: POP }, () => Array.from({ length: N }, () => gauss(r)));
     const start = () => { E.world = world(seed * 1000 + E.gen, randomized ? [150, 220] : 200);
       E.agents = genomes.map(agent); };
     E.tick = () => {
+      E.steps += E.agents.filter(a => a.alive).length;
       if (step(E.world, E.agents)) return false;
       const rank = [...E.agents].sort((a, b) => b.fit - a.fit);
       E.champion = rank[0].w;
@@ -64,6 +65,66 @@ const Lab = (() => {
     };
     start(); return E;
   }
-  return { H, CAP, forward, evolution, heldOut, target };
+  // PPO (actor-critic, one 16-unit tanh layer each), trained from the same three inputs.
+  function net(r, out) { const n = 16, w = Array.from({ length: n * 5 + 1 }, (_, i) => i < n * 4 ? gauss(r) * 0.6 : 0);
+    w[n * 5] = out; return { w, m: w.map(() => 0), v: w.map(() => 0), g: w.map(() => 0), h: new Array(n), k: 0 }; }
+  function run(c, x) { let y = c.w[80]; for (let j = 0; j < 16; j++) { const b = j * 4, w = c.w;
+      c.h[j] = Math.tanh(x[0]*w[b] + x[1]*w[b+1] + x[2]*w[b+2] + w[b+3]); y += c.h[j] * w[64+j]; } return y; }
+  function back(c, x, d) { c.g[80] += d; for (let j = 0; j < 16; j++) { const b = j * 4, e = d * c.w[64+j] * (1 - c.h[j] ** 2);
+      c.g[64+j] += d * c.h[j]; c.g[b] += e * x[0]; c.g[b+1] += e * x[1]; c.g[b+2] += e * x[2]; c.g[b+3] += e; } }
+  function adam(c, lr) { c.k++; for (let i = 0; i < c.w.length; i++) { const g = c.g[i]; c.g[i] = 0;
+      c.m[i] = 0.9 * c.m[i] + 0.1 * g; c.v[i] = 0.999 * c.v[i] + 0.001 * g * g;
+      c.w[i] -= lr * (c.m[i] / (1 - 0.9 ** c.k)) / (Math.sqrt(c.v[i] / (1 - 0.999 ** c.k)) + 1e-8); } }
+  const sig = z => 1 / (1 + Math.exp(-z));
+  const see = (W, a) => { const p = target(W); return [(p.top - a.y) / 200, (p.bottom - a.y) / 200, a.vel / 16]; };
+  function ppo(seed) {
+    const r = rng(seed), actor = net(r, -2), critic = net(r, 0); // start with rare flaps
+    let worlds = 0;
+    const fresh = () => ({ W: world(seed * 100000 + worlds++, [150, 220]), a: agent(null) });
+    const envs = Array.from({ length: 8 }, fresh);
+    const E = { updates: 0, steps: 0 };
+    E.train = () => {
+      const data = [];
+      for (const env of envs) {
+        const roll = [];
+        for (let t = 0; t < 256; t++) {
+          const { W, a } = env, x = see(W, a), p = sig(run(actor, x)), act = r() < p ? 1 : 0, score = W.score;
+          step(W, [a], act); E.steps++;
+          const done = !a.alive || W.score >= CAP;
+          roll.push({ x, act, p: act ? p : 1 - p, v: run(critic, x), done,
+            rew: a.alive ? 0.1 + (W.score - score) : -1 });
+          // Reaching the score cap is a time limit, not a failure: keep the value of what follows.
+          if (a.alive && done) roll.at(-1).rew += 0.99 * run(critic, see(W, a));
+          if (done) Object.assign(env, fresh());
+        }
+        let adv = 0, next = run(critic, see(env.W, env.a));
+        for (let t = roll.length - 1; t >= 0; t--) { const s = roll[t], keep = s.done ? 0 : 1;
+          adv = s.rew + 0.99 * next * keep - s.v + 0.99 * 0.95 * keep * adv;
+          s.adv = adv; s.ret = adv + s.v; next = s.v; }
+        data.push(...roll);
+      }
+      const mean = data.reduce((q, s) => q + s.adv, 0) / data.length;
+      const sd = Math.sqrt(data.reduce((q, s) => q + (s.adv - mean) ** 2, 0) / data.length) + 1e-6;
+      const lr = Math.max(0.1, 1 - E.steps / 400000); // decay the step size to limit late collapse
+      for (let epoch = 0; epoch < 4; epoch++) {
+        for (let i = data.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [data[i], data[j]] = [data[j], data[i]]; }
+        for (let i = 0; i < data.length; i += 64) {
+          for (const s of data.slice(i, i + 64)) {
+            const p = sig(run(actor, s.x)), pa = s.act ? p : 1 - p, ratio = pa / s.p, A = (s.adv - mean) / sd;
+            const clipped = (A > 0 && ratio > 1.2) || (A < 0 && ratio < 0.8);
+            const dlog = s.act - p; // d log pi / d logit
+            const ent = 0.01 * p * (1 - p) * Math.log(p / (1 - p) + 1e-12);
+            back(actor, s.x, ((clipped ? 0 : -A * ratio * dlog) + ent) / 64);
+            back(critic, s.x, (run(critic, s.x) - s.ret) / 64);
+          }
+          adam(actor, 0.003 * lr); adam(critic, 0.01 * lr);
+        }
+      }
+      E.updates++;
+    };
+    E.policy = x => sig(run(actor, x)) > 0.5;
+    return E;
+  }
+  return { H, CAP, forward, ppo, agent, world, step, see, evolution, heldOut, target };
 })();
 if (typeof module !== "undefined") module.exports = Lab;
