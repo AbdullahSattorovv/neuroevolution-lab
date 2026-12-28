@@ -8,20 +8,27 @@ Modular neuroevolution (NEAT) training, deterministic evaluation, and replay har
 
 > **Attribution:** Core Flappy Bird physics and NEAT baseline follow Tech With Tim's NEAT Flappy Bird implementation (`flappy_bird.py`), refactored into a testable Python package (`src/neat_flappy/`) with procedural sprite rendering fallback, headless CI execution, deterministic RNG seeding, and collision-loop fixes.
 
-## Live evolution lab
+## Live demo
 
-The [web demo](https://abdullahsattorovv.github.io/neuroevolution-lab/) evolves a population in your browser (`lab.js`): seeded runs, a held-out solve-rate curve, the champion's weights, a policy map showing when it flaps, and champion export.
+The [web demo](https://abdullahsattorovv.github.io/neuroevolution-lab/) has three modes: watch PPO learn, watch a population evolve, or fly yourself. The learning code is in `lab.js`, with no dependencies.
 
-It uses a plain genetic algorithm on a fixed 3-4-1 network with scaled signed edge offsets and velocity. It is **not** NEAT, so compare it with the study below only qualitatively.
+## Reinforcement learning vs evolution
 
-Mean held-out solve rate (20 sequences, score 20) after 30 generations, seeds 1-10:
+Mean solve rate over seeds 1-10 (20 unseen pipe sequences, score 20). Both train on random gaps of 150-220 px from the same three inputs. Budgets are counted in environment steps (one bird, one frame); each value is measured after the first update that reaches the budget.
 
-| Training gap | Gap 180 | Gap 160 |
-|---|---|---|
-| Fixed 200 px | 46% | 2% |
-| Randomized 150-220 px | 100% | 43% |
+| Steps | Evolution, gap 180 | PPO, gap 180 | Evolution, gap 160 | PPO, gap 160 |
+|---|---|---|---|---|
+| 25k | 90% | 0% | 1% | 0% |
+| 50k | 91% | 57% | 7% | 0% |
+| 100k | 100% | 96% | 26% | 0% |
+| 200k | 100% | 100% | 17% | 0% |
+| 400k | 100% | 100% | 48% | 0% |
 
-Test it with `node --test tests/lab.test.js`.
+- Evolution needs fewer steps here and does better at the narrower gap. PPO matches it at 180 px.
+- An earlier PPO version treated the score cap as a crash and fell to 0% at 400k steps. Bootstrapping the value at the cap, plus learning-rate decay, removed the collapse (both changed together).
+- Limits: one small game, different network sizes (evolution 3-4-1, PPO 3-16-1 with a separate critic), and no hyperparameter search for either method.
+
+Test with `node --test tests/lab.test.js`.
 
 ## Study: what makes an evolved agent generalize?
 
@@ -49,7 +56,6 @@ Reproduce:
 ```bash
 rm docs/study_runs.json          # otherwise cached runs are reused
 python -m neat_flappy.study
-python scripts/embed_results.py  # refresh the web demo
 ```
 
 ## Key Improvements
@@ -102,5 +108,5 @@ All 10 seeds (`0..9`) reach `fitness_threshold = 100` within **2 generations** (
 
 ```bash
 SDL_VIDEODRIVER=dummy pytest -v
-ruff check src tests scripts flappy_bird.py
+ruff check src tests flappy_bird.py
 ```
