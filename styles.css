@@ -1,0 +1,74 @@
+:root {
+  --page: #eef1f8; --surface: #ffffff; --ink: #17213c; --muted: #55607c; --line: #d5dbea;
+  --accent: #c4364f; --on-accent: #ffffff; --evo: #2a78d6; --ppo: #eb6834;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0d1430; --surface: #17213c; --ink: #edf1ff; --muted: #a7b1d1; --line: #2d395e;
+    --accent: #ff7b7b; --on-accent: #17213c; --evo: #3987e5; --ppo: #d95926;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 Manrope, system-ui, sans-serif; }
+.page { max-width: 1000px; margin: auto; padding: 24px 16px 32px; }
+header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+h1 { margin: 0; font-size: 2rem; line-height: 1.15; letter-spacing: -0.02em; }
+h2 { margin: 0 0 4px; font-size: 1.05rem; }
+p { margin: 0; color: var(--muted); }
+a { color: var(--accent); }
+main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 24px; align-items: start; }
+
+button, select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px; cursor: pointer; }
+button:disabled { opacity: 0.45; cursor: default; }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+#modes { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.stage canvas { display: block; width: 100%; max-width: calc(76vh * 0.75); min-width: 260px; aspect-ratio: 3 / 4; margin: 0 auto 10px; border-radius: 16px; touch-action: none; cursor: pointer; }
+.stage { text-align: center; }
+.controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 8px 0; }
+#status { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.panels { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.panels section { padding: 16px; }
+.panels section + section { border-top: 1px solid var(--line); }
+.panels svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { fill: var(--ink); font: 700 12px Manrope, system-ui, sans-serif; }
+svg text.value { fill: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+#net { margin-top: 12px; }
+.node { fill: var(--surface); stroke: var(--muted); stroke-width: 1.2; }
+.pos { stroke: var(--evo); } .neg { stroke: var(--ppo); }
+.pos-fill { fill: var(--evo); } .neg-fill { fill: var(--ppo); }
+.flap-on { fill: var(--accent); }
+.check { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; }
+
+.legend { display: flex; gap: 16px; margin: 8px 0; }
+.legend span::before { content: ""; display: inline-block; width: 14px; height: 3px; margin-right: 6px; vertical-align: middle; background: var(--evo); }
+.legend span + span::before { background: var(--ppo); }
+.grid { stroke: var(--line); stroke-width: 1; }
+.cursor { stroke: var(--muted); stroke-width: 1; opacity: 0; }
+.series { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.series.evo { stroke: var(--evo); } .series.ppo { stroke: var(--ppo); }
+.dot { stroke: var(--surface); stroke-width: 2; }
+.dot.evo { fill: var(--evo); } .dot.ppo { fill: var(--ppo); }
+#readout { min-height: 1.5em; font-size: 0.85rem; }
+details summary { cursor: pointer; color: var(--muted); }
+table { width: 100%; border-collapse: collapse; margin-top: 6px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 3px 0; border-bottom: 1px solid var(--line); }
+
+.test { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
+.test label { display: grid; gap: 2px; color: var(--muted); font-size: 0.85rem; }
+.scores { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 12px; }
+.scores div { border-left: 3px solid var(--evo); padding-left: 10px; }
+.scores div + div { border-color: var(--ppo); }
+.scores dt { color: var(--muted); }
+.scores dd { margin: 0; font-size: 1.5rem; font-weight: 800; }
+footer { margin-top: 20px; }
+
+@media (max-width: 800px) {
+  main { grid-template-columns: minmax(0, 1fr); }
+  h1 { font-size: 1.6rem; }
+}

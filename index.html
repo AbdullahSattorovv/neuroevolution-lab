@@ -1,84 +1,91 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Neuroevolution Lab: watch an AI learn to fly</title>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap" rel="stylesheet">
-<style>
-:root{--bg:#f3f7fb;--fg:#17304f;--mute:#566b85;--accent:#d9483b;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#101b2d;--fg:#eaf1fa;--mute:#9fb2ca;--accent:#ff7a68;color-scheme:dark}}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 Fredoka,system-ui,sans-serif;text-align:center}
-main{max-width:520px;margin:auto;padding:20px 14px}h1{margin:0 0 12px;font-size:1.8rem;line-height:1.2}
-canvas{display:block;width:100%;max-width:calc(68vh * .75);margin:12px auto;border-radius:20px;touch-action:none;cursor:pointer}
-button{font:inherit;color:var(--fg);background:transparent;border:2px solid var(--mute);border-radius:99px;padding:6px 16px;margin:3px;cursor:pointer}
-button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}
-:focus-visible{outline:3px solid var(--accent);outline-offset:2px}p{color:var(--mute);margin:8px 0}a{color:var(--accent)}
-</style></head><body><main>
-<h1>Watch an AI learn to fly</h1>
-<div id="modes"><button data-m="ppo">Reinforcement learning</button><button data-m="evo">Evolution</button><button data-m="you">You fly</button></div>
-<canvas id="c" width="600" height="800" tabindex="0" aria-label="A bird flying between stone pillars"></canvas>
-<p id="status" role="status"></p>
-<button id="fast" aria-pressed="false">Train faster</button><button id="reset">Start over</button>
-<p id="about"></p>
-<p><a href="https://github.com/AbdullahSattorovv/neuroevolution-lab#reinforcement-learning-vs-evolution">How the two methods compare</a></p>
-</main>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Neuroevolution Lab: watch an AI learn to fly</title>
+  <meta name="description" content="Compare evolution and reinforcement learning in your browser, and see each decision the network makes.">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;700;800&display=swap" rel="stylesheet">
+  <link href="styles.css" rel="stylesheet">
+</head>
+<body>
+<div class="page">
+  <header>
+    <div>
+      <h1>Neuroevolution Lab</h1>
+      <p>Watch an AI learn to fly, and see how it decides.</p>
+    </div>
+    <nav id="modes" aria-label="Who is flying">
+      <button data-mode="evo">Evolution</button>
+      <button data-mode="ppo">Reinforcement learning</button>
+      <button data-mode="you">You fly</button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="stage">
+      <canvas id="scene" tabindex="0" aria-label="A bird flying through gaps between columns"></canvas>
+      <p id="status" role="status"></p>
+      <div class="controls">
+        <button id="pause" aria-pressed="false">Pause</button>
+        <button id="fast" aria-pressed="false">Train faster</button>
+        <button id="reset">Start over</button>
+      </div>
+      <p id="about"></p>
+    </div>
+
+    <div class="panels">
+      <section id="brain">
+        <h2>What the AI sees</h2>
+        <p>Three numbers go in. One decision comes out.</p>
+        <svg id="net" viewBox="0 0 420 190" role="img" aria-label="Live diagram of the neural network"></svg>
+        <label class="check"><input type="checkbox" id="sensors" checked> Show sensor lines on the game</label>
+      </section>
+
+      <section>
+        <h2>Learning progress</h2>
+        <p>New courses solved, by frames of practice.</p>
+        <div class="legend"><span>Evolution</span><span>PPO</span></div>
+        <svg id="chart" viewBox="0 0 420 172" role="img" aria-label="Share of new courses solved against training steps"></svg>
+        <p id="readout"></p>
+        <details><summary>Show as table</summary><table id="table"></table></details>
+      </section>
+
+      <section>
+        <h2>Stress test</h2>
+        <p>Make the course harder than usual and score each trained AI.</p>
+        <div class="test">
+          <label>Gap size
+            <select id="gap">
+              <option value="220">Wide (220 px)</option>
+              <option value="180" selected>Normal (180 px)</option>
+              <option value="170">Narrow (170 px)</option>
+              <option value="160">Very narrow (160 px)</option>
+            </select>
+          </label>
+          <label>Sensor noise
+            <select id="noise">
+              <option value="0" selected>None</option>
+              <option value="5">±5 px</option>
+              <option value="10">±10 px</option>
+              <option value="15">±15 px</option>
+            </select>
+          </label>
+        </div>
+        <dl class="scores">
+          <div><dt>Evolution</dt><dd id="evo-score">Not trained</dd></div>
+          <div><dt>PPO</dt><dd id="ppo-score">Not trained</dd></div>
+        </dl>
+        <button id="watch" disabled>Watch a test flight</button>
+      </section>
+    </div>
+  </main>
+
+  <footer><p><a href="https://github.com/AbdullahSattorovv/neuroevolution-lab#readme">Code, method and results on GitHub</a></p></footer>
+</div>
 <script src="lab.js"></script>
-<script>
-const $=id=>document.getElementById(id),g=$('c').getContext('2d');
-const ABOUT={ppo:'One bird practices with PPO, adjusting its network after each batch of attempts. It usually needs under a minute.',
- evo:'Sixty birds fly at once. The best ones pass their networks, slightly changed, to the next generation.',
- you:'Tap the sky or press space to flap.'};
-let mode='ppo',E,W,birds,frame=0,best=0,held=0,fast=false;
-function reset(){best=held=frame=0;E=mode==='ppo'?Lab.ppo(7):mode==='evo'?Lab.evolution(7,true):null;fly()}
-function fly(){W=Lab.world(Date.now()%100000,mode==='you'?200:[170,220]);birds=[Lab.agent()];birds[0].flap=false}
-function tick(){frame++;
-  if(mode==='evo'){const gen=E.gen;E.tick();best=Math.max(best,E.world.score);
-    if(E.gen!==gen)held=E.history.at(-1).held;return}
-  const a=birds[0];let act=0;
-  if(mode==='ppo'){act=E.policy(Lab.see(W,a))?1:0;
-    if(frame%(fast?3:20)===0){E.train();held=Lab.heldOut(E.policy,180)}}
-  else{act=a.flap?1:0;a.flap=false;if(!W.steps&&!act)return}
-  const on=Lab.step(W,birds,act);best=Math.max(best,W.score);if(!on)fly()}
-const rect=(x,y,w,h,c,r=0)=>{g.fillStyle=c;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()};
-const oval=(x,y,rx,ry,c,a=0)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,a,0,7);g.fill()};
-const shape=(c,...p)=>{g.fillStyle=c;g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.fill()};
-function scenery(t){const s=g.createLinearGradient(0,0,0,730);s.addColorStop(0,'#3f86c9');s.addColorStop(.6,'#9fd3e8');s.addColorStop(1,'#ffe3b8');
-  rect(0,0,600,800,s);oval(470,130,52,52,'#fff2c4');
-  for(let i=0;i<4;i++){const x=750-(t*.6+i*220)%880,y=90+i*67%190;oval(x,y,55,24,'#ffffffb0');oval(x+38,y-14,36,28,'#ffffffb0');oval(x+74,y+2,42,19,'#ffffffb0')}
-  [['#86b7b4',1.2,620,70],['#5c9a7c',2.4,685,45]].forEach(([c,v,y,h])=>{g.fillStyle=c;g.beginPath();g.moveTo(0,730);
-    for(let x=0;x<=600;x+=10)g.lineTo(x,y+Math.sin((x+t*v)/90)*h*.6+Math.sin((x+t*v)/37)*h*.2);g.lineTo(600,730);g.fill()})}
-function pillar(x,y,h,top){const s=g.createLinearGradient(x,0,x+104,0);s.addColorStop(0,'#8d8478');s.addColorStop(.3,'#c9bfad');s.addColorStop(1,'#5f584f');
-  rect(x+8,y,88,h,s);for(let k=26;k<h-20;k+=46){const yy=top?y+h-k:y+k;rect(x+8,yy,88,3,'#0002');rect(x+(k%92?36:66),yy,3,Math.min(43,top?k:h-k),'#0002')}
-  const e=top?y+h-28:y;rect(x,e,104,28,s,8);rect(x,e,104,9,'#4f9d4c',5);
-  for(let i=0;i<5;i++)oval(x+14+i*20,e+9,8,5+i*7%6,'#4f9d4c')}
-function ground(t){rect(0,730,600,70,'#b98a55');rect(0,730,600,18,'#68b04d');
-  for(let x=-(t*5%40);x<640;x+=40){shape('#57983f',[x,748],[x+10,734],[x+20,748]);oval(x+24,772,7,4,'#9d7143')}}
-function bird(a,t){g.save();g.translate(264,a.y+24);g.rotate(Math.max(-.45,Math.min(1,a.vel/18)));
-  const wing=a.vel<0?Math.sin(t*1.4)*.9:Math.sin(t*.4)*.25;
-  shape('#a92f35',[-22,-2],[-50,-16],[-42,2],[-52,14],[-22,10]);
-  shape('#a92f35',[-6,-20],[-14,-38],[2,-27],[6,-40],[14,-20]);
-  oval(0,0,33,25,'#e4483f');oval(5,10,23,14,'#ffe7c2');
-  g.save();g.translate(-6,1);g.rotate(wing);oval(-10,3,20,11,'#b93238');oval(-14,6,13,5,'#8f2630');g.restore();
-  oval(15,-8,11,12,'#fff');oval(19,-7,5.5,6.5,'#17243a');oval(21,-10,2,2,'#fff');oval(10,5,6,3.5,'#ff9a8a');
-  shape('#ffb52e',[25,-3],[47,3],[26,7]);shape('#e58a17',[26,7],[41,7],[27,13]);g.restore()}
-function draw(){const evo=mode==='evo',w=evo?E.world:W,t=evo?E.gen*997+w.steps:W.steps||frame*.2;
-  scenery(t);for(const p of w.pipes){pillar(p.x,-10,p.top+10,true);pillar(p.x,p.bottom,730-p.bottom,false)}ground(t);
-  if(evo){const live=E.agents.filter(a=>a.alive);g.globalAlpha=.3;live.slice(1,25).forEach((a,i)=>bird(a,frame+i));g.globalAlpha=1;if(live[0])bird(live[0],frame)}
-  else bird(birds[0],frame);
-  g.textAlign='center';g.font='600 76px Fredoka,sans-serif';g.lineWidth=10;g.lineJoin='round';g.strokeStyle='#17304f';g.fillStyle='#fff';
-  g.strokeText(w.score,300,100);g.fillText(w.score,300,100);
-  const skill=evo&&!E.gen?"":` Passes 20 pillars on ${Math.round(held*100)}% of new courses.`;
-  const text=evo?`Generation ${E.gen+1}, ${E.agents.filter(a=>a.alive).length} birds flying.${skill}`:
-    mode==='ppo'?`${E.updates} training updates.${skill}`:`Best score ${best}.`;
-  if($('status').textContent!==text)$('status').textContent=text}
-let prev=0,acc=0;
-function loop(now){acc+=Math.min(now-prev,100);prev=now;
-  for(;acc>=1000/30;acc-=1000/30)for(let i=fast&&mode==='evo'?8:1;i--;)tick();
-  draw();requestAnimationFrame(loop)}
-function setMode(m){mode=m;document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
-  $('about').textContent=ABOUT[m];$('fast').hidden=m==='you';reset()}
-const flap=()=>{if(mode==='you')birds[0].flap=true};
-$('modes').onclick=e=>e.target.dataset.m&&setMode(e.target.dataset.m);
-$('c').onpointerdown=flap;addEventListener('keydown',e=>{if(e.code==='Space'&&mode==='you'){e.preventDefault();flap()}});
-$('fast').onclick=()=>{fast=!fast;$('fast').setAttribute('aria-pressed',fast)};$('reset').onclick=reset;
-setMode('ppo');requestAnimationFrame(loop);
-</script></body></html>
+<script src="render.js"></script>
+<script src="panels.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
