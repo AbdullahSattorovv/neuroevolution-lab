@@ -108,5 +108,5 @@ All 10 seeds (`0..9`) reach `fitness_threshold = 100` within **2 generations** (
 
 ```bash
 SDL_VIDEODRIVER=dummy pytest -v
-ruff check src tests scripts flappy_bird.py
+ruff check src tests flappy_bird.py
 ```
