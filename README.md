@@ -1,16 +1,30 @@
 # Neuroevolution Lab
 
-How well does an evolved agent cope with conditions it never trained on? NEAT on Flappy Bird, with a controlled ablation study and an [interactive demo](https://abdullahsattorovv.github.io/neuroevolution-lab/).
+**Does an AI that learned a task still work when the task changes?** This project compares neuroevolution and reinforcement learning (PPO) on a Flappy Bird style game, with a controlled generalization study and a live demo.
 
 [![Python CI](https://github.com/AbdullahSattorovv/neuroevolution-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/AbdullahSattorovv/neuroevolution-lab/actions/workflows/ci.yml)
 
-Modular neuroevolution (NEAT) training, deterministic evaluation, and replay harness for Flappy Bird built with `neat-python` and `pygame`.
+### [Open the live demo](https://abdullahsattorovv.github.io/neuroevolution-lab/)
 
-> **Attribution:** Core Flappy Bird physics and NEAT baseline follow Tech With Tim's NEAT Flappy Bird implementation (`flappy_bird.py`), refactored into a testable Python package (`src/neat_flappy/`) with procedural sprite rendering fallback, headless CI execution, deterministic RNG seeding, and collision-loop fixes.
+![The live demo: the flight scene beside the network diagram, learning curves and stress test](docs/demo.png)
 
-## Live demo
+## What you can do in the demo
 
-The [web demo](https://abdullahsattorovv.github.io/neuroevolution-lab/) has three modes: watch PPO learn, watch a population evolve, or fly yourself. The learning code is in `lab.js`, with no dependencies.
+| | |
+|---|---|
+| **Watch two methods learn** | A genetic algorithm flies 60 birds per generation; PPO trains one policy from batches of attempts. |
+| **See each decision** | The network diagram and sensor lines update live with the three inputs and the resulting flap or glide. |
+| **Compare learning speed** | Both methods are plotted as share of unseen courses solved against frames of practice. |
+| **Stress test the result** | Narrow the gap or add sensor noise, score both models on 20 unseen courses, then watch a test flight. |
+| **Fly it yourself** | Same physics as the agents. |
+
+Everything runs in the browser in plain JavaScript, with no libraries. PPO and the genetic algorithm are implemented directly in [`lab.js`](lab.js).
+
+## Key results
+
+- **Varying the gap during training matters most.** Evolved agents trained on a fixed 200 px gap solve 43-45% of courses at 180 px; with randomized gaps they solve 98-100%.
+- **More input features did not help.** With randomized training, the extended observations did worse at 160 px and under sensor noise.
+- **Evolution needed fewer frames than PPO here** and coped better with a narrower gap. The comparison has limits, listed below.
 
 ## Reinforcement learning vs evolution
 
@@ -27,8 +41,6 @@ Mean solve rate over seeds 1-10 (20 unseen pipe sequences, score 20). Both train
 - Evolution needs fewer steps here and does better at the narrower gap. PPO matches it at 180 px.
 - An earlier PPO version treated the score cap as a crash and fell to 0% at 400k steps. Bootstrapping the value at the cap, plus learning-rate decay, removed the collapse (both changed together).
 - Limits: one small game, different network sizes (evolution 3-4-1, PPO 3-16-1 with a separate critic), and no hyperparameter search for either method.
-
-Test with `node --test tests/lab.test.js`.
 
 ## Study: what makes an evolved agent generalize?
 
@@ -58,39 +70,44 @@ rm docs/study_runs.json          # otherwise cached runs are reused
 python -m neat_flappy.study
 ```
 
-## Key Improvements
+## How it works
 
-- **Zero-Crash Procedural Sprite Fallback (`src/neat_flappy/assets.py`)**: Automatically generates anti-aliased `pygame.Surface` sprites (background, animated bird frames, pipes, scrolling base) when `imgs/` PNG assets are not present.
-- **Bug Fixes & Reproducibility (`src/neat_flappy/game.py`)**: Replaced in-loop list popping (`birds.pop(...)` during iteration) with safe index filtering, eliminated $O(N^2)$ `birds.index()` lookups, and seeded `random.Random` instances per episode/generation.
-- **Headless Training & CLI (`src/neat_flappy/cli.py`)**: Supports `SDL_VIDEODRIVER=dummy` headless training, multi-episode seeded benchmarking (`eval`), and policy playback (`replay`).
-- **Reproducible Experiments (`src/neat_flappy/plotting.py`)**: `train --plot` saves best/mean fitness curves; `sweep` trains across consecutive seeds and reports generations-to-solve.
-- **Automated Quality Gates**: Configured `pyproject.toml`, `ruff` linting, `pytest` unit/smoke suite, and GitHub Actions CI.
+| Part | Inputs | Network | Training |
+|---|---|---|---|
+| Browser, evolution | gap top and bottom offsets, vertical speed | 3-4-1, `tanh` | genetic algorithm: elitism, crossover, Gaussian mutation |
+| Browser, PPO | same | 3-16-1 actor, separate critic | clipped PPO with GAE and Adam |
+| Python (`neat_flappy`) | bird height, distances to both gap edges | evolved topology | NEAT (`neat-python`), population 50 |
 
-## Architecture
-
-- **Inputs (3)**: `[bird.y, |bird.y - top_pipe_y|, |bird.y - bottom_pipe_y|]`
-- **Topology**: NEAT feedforward network (`tanh` activation, `pop_size = 50`, `fitness_threshold = 100`)
-- **Output (1)**: Jump triggered when output `> 0.5`
+| File | Contents |
+|---|---|
+| `lab.js` | Physics, genetic algorithm, PPO, held-out scoring |
+| `render.js`, `panels.js`, `app.js` | Scene and bird drawing, charts, UI |
+| `src/neat_flappy/` | NEAT training, simulator, ablation study, CLI |
+| `tests/` | Node and pytest suites, run in CI |
 
 ## Quickstart
 
+The demo needs no build step: open `index.html`, or serve the folder.
+
 ```bash
-pip install -e ".[dev]"
-
-# Benchmark the committed policy across 5 seeded episodes (headless)
-python -m neat_flappy.cli eval --model best.pickle --episodes 5 --seed 42
-
-# Train a new NEAT policy headlessly
-python -m neat_flappy.cli train --config config-feedforward.txt --generations 20 --seed 42
-
-# Multi-seed reproducibility sweep (writes JSON + bar chart)
-python -m neat_flappy.cli sweep --seeds 10 --generations 30 --plot docs/seed_sweep.png --json-out docs/seed_sweep.json
-
-# Replay interactively in a window
-python -m neat_flappy.cli replay --model best.pickle --episodes 1
+python -m http.server          # then visit http://localhost:8000
+node --test tests/lab.test.js
 ```
 
-## Observed Benchmark (`best.pickle`)
+Python experiments:
+
+```bash
+pip install -e ".[dev]"
+python -m neat_flappy.cli eval --model best.pickle --episodes 5 --seed 42
+python -m neat_flappy.cli train --config config-feedforward.txt --generations 20 --seed 42
+python -m neat_flappy.cli sweep --seeds 10 --generations 30 --plot docs/seed_sweep.png --json-out docs/seed_sweep.json
+SDL_VIDEODRIVER=dummy pytest -v
+ruff check src tests flappy_bird.py
+```
+
+## NEAT baseline
+
+### Observed Benchmark (`best.pickle`)
 
 Evaluated across 5 seeded headless episodes (`seed=42..46`, `max_score=50`, `max_steps=5000`):
 
@@ -98,15 +115,12 @@ Evaluated across 5 seeded headless episodes (`seed=42..46`, `max_score=50`, `max
 - **Mean Survival Steps**: `2004.0`
 - **Score-Cap Episodes Reached (`50`)**: `2 / 5` (`seed=44`, `seed=45`)
 
-## Seed Sweep (10 seeds, `config-feedforward.txt`)
+### Seed Sweep (10 seeds, `config-feedforward.txt`)
 
 ![Generations to reach the fitness threshold per seed](docs/seed_sweep.png)
 
 All 10 seeds (`0..9`) reach `fitness_threshold = 100` within **2 generations** (mean **1.7**, 0 unsolved runs; raw numbers in `docs/seed_sweep.json`). This indicates the task with the 3-feature observation is easy for NEAT at `pop_size = 50`; the interesting open question is robustness, which is why `eval` reports the spread across seeded episodes (`std = 20.1` above) rather than a single score.
 
-## Testing
+## Attribution
 
-```bash
-SDL_VIDEODRIVER=dummy pytest -v
-ruff check src tests flappy_bird.py
-```
+Core Flappy Bird physics and the NEAT baseline follow Tech With Tim's NEAT Flappy Bird implementation (`flappy_bird.py`), refactored into a tested Python package with procedural sprites, headless CI, deterministic seeding and collision-loop fixes.

@@ -18,13 +18,15 @@ const Lab = (() => {
   }
   const agent = w => ({ w, y: 350, jv: 0, t: 0, vel: 0, alive: true, fit: 0 });
   const target = W => W.pipes.length > 1 && 230 > W.pipes[0].x + 104 ? W.pipes[1] : W.pipes[0];
-  function step(W, agents, action) {
+  // `action` forces the decision for every agent; otherwise each genome decides from its
+  // post-move observation, optionally distorted by `perceive` (used by the stress test).
+  function step(W, agents, action, perceive = x => x) {
     W.steps++;
     const p = target(W);
     for (const a of agents) if (a.alive) {
       let d = Math.min(a.jv * ++a.t + 1.5 * a.t * a.t, 16); if (d < 0) d -= 2;
       a.y += d; a.vel = d;
-      if (action ?? forward(a.w, [(p.top - a.y) / 200, (p.bottom - a.y) / 200, d / 16]) > 0.5) { a.jv = -10.5; a.t = 0; }
+      if (action ?? forward(a.w, perceive([(p.top - a.y) / 200, (p.bottom - a.y) / 200, d / 16])) > 0.5) { a.jv = -10.5; a.t = 0; }
     }
     let add = false;
     for (const q of W.pipes) { q.x -= 5; if (!q.passed && q.x < 230) q.passed = add = true; }
@@ -37,12 +39,32 @@ const Lab = (() => {
     W.pipes = W.pipes.filter(q => q.x + 104 >= 0);
     return W.score < CAP && agents.some(a => a.alive);
   }
+  // Simulated sensor error: shift the measured bird height by up to +/- `noise` pixels.
+  function sense(x, noise, random) {
+    if (!noise) return x;
+    const e = (random() * 2 - 1) * noise / 200;
+    return [x[0] - e, x[1] - e, x[2]];
+  }
   // Share of 20 pipe sequences never used in training on which the policy passes 20 pipes.
-  function heldOut(w, gap) {
+  // `w` is either a genome (evolution) or a policy function (PPO).
+  function heldOut(w, gap, noise = 0) {
     let solved = 0;
-    for (let i = 0; i < 20; i++) { const W = world(900000 + i, gap), a = [agent(w)];
-      while (W.score < 20 && step(W, a, typeof w === "function" ? w(see(W, a[0])) : undefined)); solved += W.score >= 20; }
+    for (let i = 0; i < 20; i++) {
+      const W = world(900000 + i, gap), a = [agent(w)], random = rng(700000 + i);
+      const perceive = x => sense(x, noise, random);
+      const policy = typeof w === "function";
+      while (W.score < 20 && step(W, a, policy ? w(perceive(see(W, a[0]))) : undefined, perceive));
+      solved += W.score >= 20;
+    }
     return solved / 20;
+  }
+  // Hidden activations and output of the evolved 3-4-1 network, for visualisation.
+  function inspect(w, x) {
+    const hidden = [];
+    for (let j = 0; j < H; j++) hidden.push(Math.tanh(x[0]*w[j*4] + x[1]*w[j*4+1] + x[2]*w[j*4+2] + w[j*4+3]));
+    const output = forward(w, x);
+    return { hidden, output, flap: output > 0.5,
+      inWeights: hidden.map((_, j) => [w[j*4], w[j*4+1], w[j*4+2]]), outWeights: hidden.map((_, j) => w[H*4+j]) };
   }
   function evolution(seed, randomized) {
     const r = rng(seed);
@@ -123,8 +145,13 @@ const Lab = (() => {
       E.updates++;
     };
     E.policy = x => sig(run(actor, x)) > 0.5;
+    E.inspect = x => {
+      const output = sig(run(actor, x)), hidden = [...actor.h], w = actor.w;
+      return { hidden, output, flap: output > 0.5,
+        inWeights: hidden.map((_, j) => [w[j*4], w[j*4+1], w[j*4+2]]), outWeights: hidden.map((_, j) => w[64+j]) };
+    };
     return E;
   }
-  return { H, CAP, forward, ppo, agent, world, step, see, evolution, heldOut, target };
+  return { H, CAP, rng, forward, inspect, sense, ppo, agent, world, step, see, evolution, heldOut, target };
 })();
 if (typeof module !== "undefined") module.exports = Lab;
