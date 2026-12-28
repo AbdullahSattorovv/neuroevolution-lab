@@ -1,6 +1,6 @@
 # Neuroevolution Lab
 
-How well does an evolved agent cope with conditions it never trained on? NEAT on Flappy Bird, with a robustness benchmark and an [interactive demo](https://abdullahsattorovv.github.io/neuroevolution-lab/).
+How well does an evolved agent cope with conditions it never trained on? NEAT on Flappy Bird, with a controlled ablation study and an [interactive demo](https://abdullahsattorovv.github.io/neuroevolution-lab/).
 
 [![Python CI](https://github.com/AbdullahSattorovv/neuroevolution-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/AbdullahSattorovv/neuroevolution-lab/actions/workflows/ci.yml)
 
@@ -8,21 +8,49 @@ Modular neuroevolution (NEAT) training, deterministic evaluation, and replay har
 
 > **Attribution:** Core Flappy Bird physics and NEAT baseline follow Tech With Tim's NEAT Flappy Bird implementation (`flappy_bird.py`), refactored into a testable Python package (`src/neat_flappy/`) with procedural sprite rendering fallback, headless CI execution, deterministic RNG seeding, and collision-loop fixes.
 
-## Robustness benchmark
+## Live evolution lab
 
-Solve rate (score 50) on 40 unseen pipe sequences. Training rows average 5 training seeds.
+The [web demo](https://abdullahsattorovv.github.io/neuroevolution-lab/) evolves a population in your browser (`lab.js`): seeded runs, a held-out solve-rate curve, the champion's weights, a policy map showing when it flaps, and champion export.
 
-| Policy | Gap 200 (training) | Gap 180 | Gap 160 |
-|---|---|---|---|
-| Fitness target 100 | 70.5% | 40.0% | 18.0% |
-| Fitness target 1000 | 83.5% | 40.0% | 18.0% |
-| Committed `best.pickle` | 20.0% | 10.0% | 0.0% |
+It uses a plain genetic algorithm on a fixed 3-4-1 network with scaled signed edge offsets and velocity. It is **not** NEAT, so compare it with the study below only qualitatively.
 
-A stricter target helped at the training gap, but not at narrower gaps. The gain at gap 200 comes from one of the 5 seeds, so treat it as a lead to investigate, not a conclusion. Reproduce with `python -m neat_flappy.benchmark` (about 5 minutes).
+Mean held-out solve rate (20 sequences, score 20) after 30 generations, seeds 1-10:
 
-## What the agent learned
+| Training gap | Gap 180 | Gap 160 |
+|---|---|---|
+| Fixed 200 px | 46% | 2% |
+| Randomized 150-220 px | 100% | 43% |
 
-The committed network is a single `tanh` neuron using the distances to the two pipe edges. Bird height has no connection.
+Test it with `node --test tests/lab.test.js`.
+
+## Study: what makes an evolved agent generalize?
+
+A 2x2 ablation with 10 training seeds per condition and 25 generations each. **Observations**: raw (height and unsigned edge distances) or extended (scaled signed offsets, velocity, horizontal distance). **Training gap**: fixed at 200 px or sampled per pipe from 150–220 px.
+
+Solve rate (score 50) on 100 unseen pipe sequences, mean over seeds [95% bootstrap interval]:
+
+| Condition | Gap 200 | Gap 180 | Gap 160 | Gap 200, noise ±20 px |
+|---|---|---|---|---|
+| Raw, fixed | 98% [94, 100] | 45% [18, 73] | 10% [0, 30] | 7% [0, 21] |
+| Raw, randomized | 100% | 100% | 77% [59, 94] | 62% [55, 68] |
+| Extended, fixed | 100% | 43% [13, 73] | 0% | 8% [0, 18] |
+| Extended, randomized | 98% [95, 100] | 98% [95, 100] | 32% [15, 52] | 12% [1, 27] |
+
+**Findings**
+
+- Randomizing the gap during training is the change that matters, with both observation sets.
+- Extended observations did **not** help. With randomized training they did worse at 160 px and under noise. The cause is untested; the comparison changes scaling, sign and features together.
+- No condition solves a 140 px gap (outside every training range) or tolerates ±40 px noise.
+
+**Limits:** one game, small networks, three training episodes per genome, and a box-collision simulator (`sim.py`) whose scores are not comparable with the pygame benchmark.
+
+Reproduce:
+
+```bash
+rm docs/study_runs.json          # otherwise cached runs are reused
+python -m neat_flappy.study
+python scripts/embed_results.py  # refresh the web demo
+```
 
 ## Key Improvements
 
@@ -74,5 +102,5 @@ All 10 seeds (`0..9`) reach `fitness_threshold = 100` within **2 generations** (
 
 ```bash
 SDL_VIDEODRIVER=dummy pytest -v
-ruff check src tests flappy_bird.py
+ruff check src tests scripts flappy_bird.py
 ```
