@@ -24,3 +24,8 @@ jobs:
         run: ruff check src tests scripts flappy_bird.py
       - name: Run unit tests
         run: pytest -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Test the browser evolution lab
+        run: node --test tests/lab.test.js

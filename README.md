@@ -8,6 +8,21 @@ Modular neuroevolution (NEAT) training, deterministic evaluation, and replay har
 
 > **Attribution:** Core Flappy Bird physics and NEAT baseline follow Tech With Tim's NEAT Flappy Bird implementation (`flappy_bird.py`), refactored into a testable Python package (`src/neat_flappy/`) with procedural sprite rendering fallback, headless CI execution, deterministic RNG seeding, and collision-loop fixes.
 
+## Live evolution lab
+
+The [web demo](https://abdullahsattorovv.github.io/neuroevolution-lab/) evolves a population in your browser (`lab.js`): seeded runs, a held-out solve-rate curve, the champion's weights, a policy map showing when it flaps, and champion export.
+
+It uses a plain genetic algorithm on a fixed 3-4-1 network with scaled signed edge offsets and velocity. It is **not** NEAT, so compare it with the study below only qualitatively.
+
+Mean held-out solve rate (20 sequences, score 20) after 30 generations, seeds 1-10:
+
+| Training gap | Gap 180 | Gap 160 |
+|---|---|---|
+| Fixed 200 px | 46% | 2% |
+| Randomized 150-220 px | 100% | 43% |
+
+Test it with `node --test tests/lab.test.js`.
+
 ## Study: what makes an evolved agent generalize?
 
 A 2x2 ablation with 10 training seeds per condition and 25 generations each. **Observations**: raw (height and unsigned edge distances) or extended (scaled signed offsets, velocity, horizontal distance). **Training gap**: fixed at 200 px or sampled per pipe from 150–220 px.

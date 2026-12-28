@@ -1,29 +1,52 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Neuroevolution Lab: does randomized training generalize?</title>
+<title>Neuroevolution Lab: watch a policy evolve</title>
+<link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f4f6f8;--card:#fff;--fg:#14202e;--mute:#5b6b7d;--line:#d8dfe7;--a:#b5485d;--b:#0f766e;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#0d141d;--card:#151f2b;--fg:#e8eef5;--mute:#93a4b8;--line:#283648;--a:#ef8a9d;--b:#4fd1c0;color-scheme:dark}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif}
-main{max-width:860px;margin:auto;padding:32px 16px}h1{font-size:clamp(1.6rem,5vw,2.4rem);line-height:1.15;margin:0 0 8px}
-p{color:var(--mute)}a{color:var(--b)}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}.grid .card{margin:0}
-canvas{width:100%;border-radius:8px;background:var(--bg)}h2{font-size:1.1rem;margin:0 0 8px}
-input{width:100%;accent-color:var(--b)}button{font:inherit;padding:6px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+:root{--bg:#e9eff3;--panel:#fbfcfd;--fg:#10233f;--mute:#52647c;--line:#c3d0dc;--a:#a8246b;--b:#08706c;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1628;--panel:#122138;--fg:#e4edf7;--mute:#98abc4;--line:#2b4060;--a:#f072b4;--b:#4ccfc4;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 B612,system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:32px 16px}h1{font-size:clamp(1.7rem,5vw,2.8rem);line-height:1.15;margin:0}
+h2{font-size:1.15rem;margin:40px 0 8px}h3{font-size:.95rem;margin:0 0 6px}p,small{color:var(--mute);max-width:70ch}a{color:var(--b)}
+canvas,svg{display:block;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:4px}
+.lab{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px}
+@media(max-width:700px){.lab{grid-template-columns:1fr}}
+.tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:16px 0}
+button,input[type=number]{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:6px 14px}
+button{cursor:pointer}input[type=number]{width:6em}input[type=range]{width:100%;accent-color:var(--a)}:focus-visible{outline:2px solid var(--a);outline-offset:2px}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-td:first-child,th:first-child{text-align:left}small{color:var(--mute)}.scroll{overflow-x:auto}
+td:first-child,th:first-child{text-align:left}.scroll{overflow-x:auto}
 </style></head><body><main>
-<h1>Does randomized training generalize?</h1>
-<p>Two NEAT agents fly the same pipes. One trained on a single gap size, the other on random gaps from 150 to 220 px. Make the task harder and compare. <a href="https://github.com/AbdullahSattorovv/neuroevolution-lab">Code and method</a></p>
-<div class="card">
+<h1>Watch a neural network learn to fly</h1>
+<p>Sixty small networks share one sky. The best ones reproduce with mutations, live in your browser. Then inspect what the champion learned and whether it holds up on pipes it never saw. <a href="https://github.com/AbdullahSattorovv/neuroevolution-lab">Code and method</a></p>
+<div class="tools">
+<label>Seed <input id="seed" type="number" value="7" min="1"></label>
+<label><input id="rand" type="checkbox" checked> Randomize the gap in training</label>
+<label>Speed <input id="speed" type="range" min="1" max="60" value="4"></label>
+<button id="run">Pause evolution</button><button id="new">Start over</button><button id="save">Download champion</button>
+</div>
+<p id="status" role="status"></p>
+<div class="lab">
+<canvas id="sky" width="600" height="800" role="img" aria-label="Population of agents flying between pipes"></canvas>
+<div><h3>Held-out solve rate at a 180 px gap</h3>
+<canvas id="chart" width="400" height="180" role="img" aria-label="Champion solve rate by generation"></canvas>
+<h3>Champion network</h3><svg id="net" viewBox="0 0 400 200" role="img" aria-label="Network weights"></svg>
+<small>Line width shows weight size. Teal is positive, magenta negative.</small>
+<h3>When does it flap?</h3>
+<canvas id="map" width="200" height="120" role="img" aria-label="Policy map"></canvas>
+<small>Across: falling speed, from rising (left) to falling (right). Down: height within a 180 px gap. Magenta means flap.</small></div>
+</div>
+<h2>Two NEAT agents, same pipes</h2>
+<p>These were trained offline with NEAT. One saw a single gap size, the other random gaps from 150 to 220 px.</p>
 <label>Pipe gap: <b id="gv">180</b> px<input id="gap" type="range" min="140" max="240" value="180"></label>
 <label>Height-sensor noise: ±<b id="nv">0</b> px<input id="noise" type="range" min="0" max="60" value="0"></label>
-<button id="pause">Pause</button> <button id="reset">Restart</button></div>
+<div class="tools"><button id="pause">Pause</button><button id="reset">Restart</button></div>
 <div class="grid" id="arena"></div>
-<div class="card scroll"><h2>Solve rate across 10 training seeds</h2>
-<table id="t"></table><small>Share of 100 unseen pipe sequences reaching score 50. Brackets: 95% bootstrap interval over seeds.</small></div>
-<small>The live agents are the seed in each condition with the best validation score, so they can beat their condition’s average.</small>
+<h2>Solve rate across 10 training seeds</h2>
+<div class="scroll"><table id="t"></table></div>
+<small>Share of 100 unseen pipe sequences reaching score 50, with 95% bootstrap intervals over seeds. The live NEAT agents have the best validation score in their condition, so they can beat its average.</small>
 </main>
 <script id="data" type="application/json">{"seeds":10,"generations":25,"conditions":{"baseline_fixed":{"test":{"220":[0.996,0.99,1.0],"200":[0.979,0.937,1.0],"180":[0.445,0.181,0.726],"160":[0.1,0.0,0.3],"140":[0.0,0.0,0.0]},"noise":{"20":[0.074,0.0,0.214],"40":[0.0,0.0,0.0]}},"baseline_random":{"test":{"220":[1.0,1.0,1.0],"200":[1.0,1.0,1.0],"180":[1.0,1.0,1.0],"160":[0.766,0.593,0.939],"140":[0.0,0.0,0.0]},"noise":{"20":[0.615,0.552,0.68],"40":[0.0,0.0,0.0]}},"extended_fixed":{"test":{"220":[0.9,0.7,1.0],"200":[1.0,1.0,1.0],"180":[0.428,0.128,0.728],"160":[0.0,0.0,0.0],"140":[0.0,0.0,0.0]},"noise":{"20":[0.08,0.0,0.177],"40":[0.0,0.0,0.0]}},"extended_random":{"test":{"220":[0.983,0.957,1.0],"200":[0.982,0.954,1.0],"180":[0.981,0.95,1.0],"160":[0.323,0.149,0.515],"140":[0.0,0.0,0.0]},"noise":{"20":[0.122,0.009,0.274],"40":[0.0,0.0,0.0]}}},"champions":{"baseline_fixed":{"observation":"baseline","seed":0,"test":{"220":1.0,"200":1.0,"180":0.0,"160":0.0,"140":0.0},"network":{"inputs":[-1,-2,-3],"outputs":[0],"nodes":[[0,-0.05272730723703159,1.0,[[-1,0.04499299730552769],[-2,0.825534661730825],[-3,-1.1001755952950112]]]]}},"baseline_random":{"observation":"baseline","seed":0,"test":{"220":1.0,"200":1.0,"180":1.0,"160":0.42,"140":0.0},"network":{"inputs":[-1,-2,-3],"outputs":[0],"nodes":[[0,0.9813760750318354,1.0,[[-2,2.7793379268324907],[-3,-4.085501719745557]]]]}},"extended_fixed":{"observation":"extended","seed":0,"test":{"220":0.0,"200":1.0,"180":0.0,"160":0.0,"140":0.0},"network":{"inputs":[-1,-2,-3,-4],"outputs":[0],"nodes":[[0,-0.05065971364872301,1.0,[[-1,0.6730299840253856],[-2,-1.324082464472022],[-3,1.166490138238534],[-4,0.008376179502044914]]]]}},"extended_random":{"observation":"extended","seed":7,"test":{"220":1.0,"200":1.0,"180":1.0,"160":0.09,"140":0.0},"network":{"inputs":[-1,-2,-3,-4],"outputs":[0],"nodes":[[0,0.22653897973556164,1.0,[[-1,-3.6232679240044012],[-2,-4.852574307613883],[-4,-1.1109005977904185]]]]}}}}</script>
 <script>
@@ -51,7 +74,7 @@ function draw(s){const g=$('c'+s.i).getContext('2d'),css=k=>getComputedStyle(doc
   g.clearRect(0,0,600,800);g.fillStyle=css('--line');g.fillRect(0,730,600,70);
   g.fillStyle=css(s.color);for(const q of s.pipes){g.fillRect(q.x,0,104,q.h);g.fillRect(q.x,q.h+q.gap,104,730-q.h-q.gap)}
   g.fillStyle=css('--fg');g.fillRect(230,s.bird.y,68,48);
-  g.font='bold 40px system-ui';g.fillText(s.alive?s.score:s.score+' · crashed',20,50)}
+  g.font='bold 40px B612,sans-serif';g.fillText(s.alive?s.score:s.score+' · crashed',20,50)}
 if(D.champions){
   $('arena').innerHTML=AGENTS.map(([,name],i)=>`<div class="card"><h2>${name}</h2><canvas id="c${i}" width="600" height="800" role="img" aria-label="${name} agent flying"></canvas></div>`).join('');
   const cols=['220','200','180','160','140'],names={baseline_fixed:'Raw inputs, fixed gap',baseline_random:'Raw inputs, random gap',extended_fixed:'Extended inputs, fixed gap',extended_random:'Extended inputs, random gap'};
@@ -65,4 +88,34 @@ if(D.champions){
       if(agents.every(s=>!s.alive))reset()}
     agents.forEach(draw);requestAnimationFrame(loop)};
   reset();requestAnimationFrame(loop)}
+</script>
+<script src="lab.js"></script>
+<script>
+(()=>{const q=id=>document.getElementById(id),css=k=>getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+let E,on=!matchMedia('(prefers-reduced-motion: reduce)').matches,shown;
+const restart=()=>{E=Lab.evolution(+q('seed').value||1,q('rand').checked);shown=-1};
+function sky(){const g=q('sky').getContext('2d'),W=E.world;g.clearRect(0,0,600,800);g.fillStyle=css('--line');g.fillRect(0,730,600,70);
+  g.fillStyle=css('--b');for(const p of W.pipes){g.fillRect(p.x,0,104,p.top);g.fillRect(p.x,p.bottom,104,730-p.bottom)}
+  g.fillStyle=css('--a');g.globalAlpha=.3;for(const a of E.agents)if(a.alive)g.fillRect(230,a.y,68,48);g.globalAlpha=1;
+  const last=E.history.at(-1);
+  q('status').textContent=`Generation ${E.gen+1}. ${E.agents.filter(a=>a.alive).length} of 60 flying, score ${W.score}.`+(last?` Last champion solves ${Math.round(last.held*100)}% of held-out runs.`:'')}
+function inspect(){const c=q('chart').getContext('2d'),h=E.history.slice(-60);c.clearRect(0,0,400,180);
+  c.fillStyle=css('--mute');c.fillText('100%',4,12);c.fillText('0%',4,176);c.strokeStyle=css('--a');c.fillStyle=css('--a');c.lineWidth=2;c.beginPath();
+  h.forEach((d,i)=>{const x=36+i*360/Math.max(h.length-1,1),y=172-d.held*164;i?c.lineTo(x,y):c.moveTo(x,y);c.fillRect(x-2,y-2,4,4)});c.stroke();
+  const w=E.champion,m=q('map').getContext('2d');m.clearRect(0,0,200,120);q('net').innerHTML='';if(!w)return;
+  for(let i=0;i<40;i++)for(let j=0;j<24;j++){const vel=-12+28*i/39,off=132*j/23;
+    m.fillStyle=css(Lab.forward(w,[-off/200,(180-off)/200,vel/16])>0.5?'--a':'--line');m.fillRect(i*5,j*5,5,5)}
+  const line=(x1,y1,x2,y2,v)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(${v<0?'--a':'--b'})" stroke-width="${Math.min(.5+Math.abs(v),6)}"/>`;
+  let s='';for(let j=0;j<Lab.H;j++){const y=30+j*47;[35,100,165].forEach((iy,i)=>s+=line(110,iy,220,y,w[j*4+i]));s+=line(220,y,340,100,w[16+j])}
+  const dot=(x,y)=>`<circle cx="${x}" cy="${y}" r="9" fill="var(--fg)"/>`,text=(x,y,t)=>`<text x="${x}" y="${y}" font-size="12" fill="var(--fg)">${t}</text>`;
+  ['Top edge','Bottom edge','Velocity'].forEach((t,i)=>s+=dot(110,35+i*65)+text(8,39+i*65,t));
+  for(let j=0;j<Lab.H;j++)s+=dot(220,30+j*47);q('net').innerHTML=s+dot(340,100)+text(356,104,'Flap')}
+function loop(){if(on)for(let i=0;i<+q('speed').value;i++)if(E.tick())break;
+  sky();if(shown!==E.gen){inspect();shown=E.gen}requestAnimationFrame(loop)}
+const label=()=>q('run').textContent=on?'Pause evolution':'Start evolution';
+q('run').onclick=()=>{on=!on;label()};q('new').onclick=restart;q('seed').onchange=restart;q('rand').onchange=restart;
+q('save').onclick=()=>{if(!E.champion)return;const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({seed:+q('seed').value,randomizedGap:q('rand').checked,generation:E.gen,layers:[3,4,1],weights:E.champion})],{type:'application/json'}));
+  a.download='champion.json';a.click()};
+label();restart();loop()})();
 </script></body></html>
