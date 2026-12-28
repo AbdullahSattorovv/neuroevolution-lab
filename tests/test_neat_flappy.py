@@ -133,14 +133,3 @@ def test_cli_sweep_reports_per_seed_results(tmp_path: Path) -> None:
     assert len(data["runs"]) == 2
     assert all(1 <= r["generations_to_solve"] <= 3 for r in data["runs"])
     assert out_png.is_file()
-
-
-def test_web_demo_weights_match_committed_model():
-    root = Path(__file__).resolve().parents[1]
-    net = load_network(root / "best.pickle")
-    _, _, _, bias, _, links = net.node_evals[0]
-    weights = dict(links)
-    html = (root / "index.html").read_text()
-    for value in (bias, weights[-2], weights[-3]):
-        assert repr(value) in html
-    assert -1 not in weights

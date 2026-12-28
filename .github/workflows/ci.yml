@@ -21,6 +21,6 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
       - name: Lint with ruff
-        run: ruff check src tests flappy_bird.py
+        run: ruff check src tests scripts flappy_bird.py
       - name: Run unit tests
         run: pytest -v

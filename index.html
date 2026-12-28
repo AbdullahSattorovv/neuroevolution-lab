@@ -1,77 +1,68 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Neuroevolution Lab: stress-test an evolved agent</title>
+<title>Neuroevolution Lab: does randomized training generalize?</title>
 <style>
-:root{--bg:#eef2f7;--fg:#152238;--sky:#cfe3f5;--pipe:#1f6f6b;--bird:#e8a317;--pos:#1f6f6b;--neg:#b4436c;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#101a2c;--fg:#e6edf7;--sky:#1a2a45;--pipe:#4fb3a9;--bird:#ffc44d;--pos:#4fb3a9;--neg:#e2739b;color-scheme:dark}}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
-main{max-width:920px;margin:auto;padding:24px 16px;display:flex;flex-wrap:wrap;gap:32px}
-header{flex-basis:100%}h1{margin:0;font-size:2rem;line-height:1.15}a{color:var(--pos)}
-canvas{width:100%;max-width:390px;background:var(--sky);border-radius:6px}
-section{flex:1;min-width:280px}
-label{display:block;margin:14px 0}input{width:100%}
-.row{display:grid;grid-template-columns:11em 1fr 4em;gap:8px;align-items:center;font-variant-numeric:tabular-nums}
-.bar{height:10px}button{font:inherit;padding:6px 14px}
+:root{--bg:#f4f6f8;--card:#fff;--fg:#14202e;--mute:#5b6b7d;--line:#d8dfe7;--a:#b5485d;--b:#0f766e;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0d141d;--card:#151f2b;--fg:#e8eef5;--mute:#93a4b8;--line:#283648;--a:#ef8a9d;--b:#4fd1c0;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif}
+main{max-width:860px;margin:auto;padding:32px 16px}h1{font-size:clamp(1.6rem,5vw,2.4rem);line-height:1.15;margin:0 0 8px}
+p{color:var(--mute)}a{color:var(--b)}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}.grid .card{margin:0}
+canvas{width:100%;border-radius:8px;background:var(--bg)}h2{font-size:1.1rem;margin:0 0 8px}
+input{width:100%;accent-color:var(--b)}button{font:inherit;padding:6px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+td:first-child,th:first-child{text-align:left}small{color:var(--mute)}.scroll{overflow-x:auto}
 </style></head><body><main>
-<header><h1>Stress-test an evolved agent</h1>
-<p>One neuron, found by NEAT neuroevolution, decides when to flap. Narrow the gap or add sensor noise and watch where it fails. <a href="https://github.com/AbdullahSattorovv/neuroevolution-lab">Code and benchmark</a></p></header>
-<canvas id="c" width="600" height="800" aria-label="Agent flying between pipes"></canvas>
-<section>
-<p id="score" aria-live="off"></p>
-<label>Pipe gap: <b id="gv">200</b> px (trained at 200)<input id="gap" type="range" min="140" max="240" value="200"></label>
-<label>Sensor noise: <b id="nv">0</b> px<input id="noise" type="range" min="0" max="80" value="0"></label>
-<button id="pause">Pause</button> <button id="reset">Restart</button>
-<h2>Inside the decision</h2>
-<div id="why"></div>
-<p>The agent flaps when tanh(sum) exceeds 0.5. Its height input has no connection: evolution dropped it.</p>
-<p>This browser version uses box collisions, so scores differ slightly from the Python benchmark.</p>
-</section></main>
+<h1>Does randomized training generalize?</h1>
+<p>Two NEAT agents fly the same pipes. One trained on a single gap size, the other on random gaps from 150 to 220 px. Make the task harder and compare. <a href="https://github.com/AbdullahSattorovv/neuroevolution-lab">Code and method</a></p>
+<div class="card">
+<label>Pipe gap: <b id="gv">180</b> px<input id="gap" type="range" min="140" max="240" value="180"></label>
+<label>Height-sensor noise: ±<b id="nv">0</b> px<input id="noise" type="range" min="0" max="60" value="0"></label>
+<button id="pause">Pause</button> <button id="reset">Restart</button></div>
+<div class="grid" id="arena"></div>
+<div class="card scroll"><h2>Solve rate across 10 training seeds</h2>
+<table id="t"></table><small>Share of 100 unseen pipe sequences reaching score 50. Brackets: 95% bootstrap interval over seeds.</small></div>
+<small>The live agents are the seed in each condition with the best validation score, so they can beat their condition’s average.</small>
+</main>
+<script id="data" type="application/json">{"seeds":10,"generations":25,"conditions":{"baseline_fixed":{"test":{"220":[0.996,0.99,1.0],"200":[0.979,0.937,1.0],"180":[0.445,0.181,0.726],"160":[0.1,0.0,0.3],"140":[0.0,0.0,0.0]},"noise":{"20":[0.074,0.0,0.214],"40":[0.0,0.0,0.0]}},"baseline_random":{"test":{"220":[1.0,1.0,1.0],"200":[1.0,1.0,1.0],"180":[1.0,1.0,1.0],"160":[0.766,0.593,0.939],"140":[0.0,0.0,0.0]},"noise":{"20":[0.615,0.552,0.68],"40":[0.0,0.0,0.0]}},"extended_fixed":{"test":{"220":[0.9,0.7,1.0],"200":[1.0,1.0,1.0],"180":[0.428,0.128,0.728],"160":[0.0,0.0,0.0],"140":[0.0,0.0,0.0]},"noise":{"20":[0.08,0.0,0.177],"40":[0.0,0.0,0.0]}},"extended_random":{"test":{"220":[0.983,0.957,1.0],"200":[0.982,0.954,1.0],"180":[0.981,0.95,1.0],"160":[0.323,0.149,0.515],"140":[0.0,0.0,0.0]},"noise":{"20":[0.122,0.009,0.274],"40":[0.0,0.0,0.0]}}},"champions":{"baseline_fixed":{"observation":"baseline","seed":0,"test":{"220":1.0,"200":1.0,"180":0.0,"160":0.0,"140":0.0},"network":{"inputs":[-1,-2,-3],"outputs":[0],"nodes":[[0,-0.05272730723703159,1.0,[[-1,0.04499299730552769],[-2,0.825534661730825],[-3,-1.1001755952950112]]]]}},"baseline_random":{"observation":"baseline","seed":0,"test":{"220":1.0,"200":1.0,"180":1.0,"160":0.42,"140":0.0},"network":{"inputs":[-1,-2,-3],"outputs":[0],"nodes":[[0,0.9813760750318354,1.0,[[-2,2.7793379268324907],[-3,-4.085501719745557]]]]}},"extended_fixed":{"observation":"extended","seed":0,"test":{"220":0.0,"200":1.0,"180":0.0,"160":0.0,"140":0.0},"network":{"inputs":[-1,-2,-3,-4],"outputs":[0],"nodes":[[0,-0.05065971364872301,1.0,[[-1,0.6730299840253856],[-2,-1.324082464472022],[-3,1.166490138238534],[-4,0.008376179502044914]]]]}},"extended_random":{"observation":"extended","seed":7,"test":{"220":1.0,"200":1.0,"180":1.0,"160":0.09,"140":0.0},"network":{"inputs":[-1,-2,-3,-4],"outputs":[0],"nodes":[[0,0.22653897973556164,1.0,[[-1,-3.6232679240044012],[-2,-4.852574307613883],[-4,-1.1109005977904185]]]]}}}}</script>
 <script>
-const W={bias:-1.1793397878469318,top:0.3578994677371084,bottom:-0.7519234426683947};
-const $=id=>document.getElementById(id),g=$('c').getContext('2d');
-let bird,pipes,score,best=0,paused=false,last={};
-const newPipe=x=>({x,h:50+Math.floor(Math.random()*400),gap:+$('gap').value,passed:false});
-function reset(){bird={y:350,vel:0,t:0};pipes=[newPipe(700)];score=0}
-function step(){
-  const b=bird;b.t++;
-  let d=b.vel*b.t+1.5*b.t*b.t;d=Math.min(d,16);if(d<0)d-=2;b.y+=d;
-  const p=pipes.length>1&&230>pipes[0].x+84?pipes[1]:pipes[0];
-  const n=+$('noise').value,see=v=>v+(Math.random()*2-1)*n;
-  const y=see(b.y),top=Math.abs(y-p.h),bottom=Math.abs(y-(p.h+p.gap));
-  const sum=W.bias+W.top*top+W.bottom*bottom,out=Math.tanh(sum);
-  last={top,bottom,out,p};
-  if(out>0.5){b.vel=-10.5;b.t=0}
-  let hit=b.y+26>=730||b.y<-50,add=false;
-  for(const q of pipes){q.x-=5;
-    if(274>q.x&&234<q.x+84&&(b.y+4<q.h||b.y+32>q.h+q.gap))hit=true;
-    if(!q.passed&&q.x<230){q.passed=true;add=true}}
-  if(hit){reset();return}
-  if(add){score++;best=Math.max(best,score);pipes.push(newPipe(600))}
-  pipes=pipes.filter(q=>q.x+84>=0);
-}
-function draw(){
-  const css=k=>getComputedStyle(document.documentElement).getPropertyValue(k);
-  g.clearRect(0,0,600,800);g.fillStyle=css('--pipe');
-  for(const q of pipes){g.fillRect(q.x,0,84,q.h);g.fillRect(q.x,q.h+q.gap,84,730-q.h-q.gap)}
-  g.fillRect(0,730,600,70);
-  if(last.p){g.strokeStyle=css('--neg');g.lineWidth=2;g.beginPath();
-    for(const e of [last.p.h,last.p.h+last.p.gap]){g.moveTo(254,bird.y+18);g.lineTo(last.p.x+42,e)}g.stroke()}
-  g.fillStyle=css('--bird');g.beginPath();g.ellipse(254,bird.y+18,24,18,0,0,7);g.fill();
-}
-function explain(){
-  if(last.out===undefined)return;
-  const rows=[['Bias',W.bias],['Distance to top pipe',W.top*last.top],['Distance to bottom',W.bottom*last.bottom]];
-  $('why').innerHTML=rows.map(([k,v])=>`<div class="row"><span>${k}</span><span><div class="bar" style="width:${Math.min(Math.abs(v)/2,100)}%;background:var(--${v<0?'neg':'pos'})"></div></span><span>${v.toFixed(0)}</span></div>`).join('')+`<p><b>${last.out>0.5?'Flap':'Glide'}</b> (output ${last.out.toFixed(2)})</p>`;
-  $('score').textContent=`Score ${score}, best ${best}`;
-}
-$('gap').oninput=e=>{$('gv').textContent=e.target.value;best=0;reset()};
-$('noise').oninput=e=>{$('nv').textContent=e.target.value;best=0;reset()};
-$('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume':'Pause'};
-$('reset').onclick=reset;
-let prev=0,acc=0;
-function loop(t){acc+=Math.min(t-prev,200);prev=t;
-  while(acc>=1000/30){if(!paused)step();acc-=1000/30}
-  draw();explain();requestAnimationFrame(loop)}
-reset();requestAnimationFrame(loop);
+const D=JSON.parse(document.getElementById('data').textContent),$=id=>document.getElementById(id);
+function activate(net,obs){const v={};net.inputs.forEach((k,i)=>v[k]=obs[i]);
+  for(const [k,bias,resp,links] of net.nodes)v[k]=Math.tanh(Math.max(-60,Math.min(60,2.5*(bias+resp*links.reduce((s,[i,w])=>s+v[i]*w,0)))));
+  return v[net.outputs[0]]||0}
+function step(s,gap,noise){
+  const b=s.bird;b.t++;let d=Math.min(b.v*b.t+1.5*b.t*b.t,16);if(d<0)d-=2;b.y+=d;
+  const P=s.pipes,p=P.length>1&&230>P[0].x+104?P[1]:P[0],y=b.y+(Math.random()*2-1)*noise;
+  if(activate(s.net,[y,Math.abs(y-p.h),Math.abs(y-p.h-p.gap)])>0.5){b.v=-10.5;b.t=0}
+  let hit=b.y+38>=730||b.y<-50,add=false;
+  for(const q of P){q.x-=5;if(q.x<298&&q.x+104>230&&(b.y<q.h||b.y+48>q.h+q.gap))hit=true;
+    if(!q.passed&&q.x<230){q.passed=add=true}}
+  if(hit)return false;
+  if(add){s.score++;P.push({x:600,h:s.height(s.score),gap,passed:false})}
+  s.pipes=P.filter(q=>q.x+104>=0);return true}
+let heights=[],agents=[],paused=false;
+const height=i=>heights[i]??=50+Math.floor(Math.random()*400);
+const AGENTS=[['baseline_fixed','Fixed-gap training','--a'],['baseline_random','Randomized-gap training','--b']];
+function reset(){heights=[];const gap=+$('gap').value;
+  agents=AGENTS.map(([key,,color],i)=>({net:D.champions[key].network,color,i,score:0,alive:true,
+    bird:{y:350,v:0,t:0},pipes:[{x:700,h:height(0),gap,passed:false}],height}))}
+function draw(s){const g=$('c'+s.i).getContext('2d'),css=k=>getComputedStyle(document.documentElement).getPropertyValue(k);
+  g.clearRect(0,0,600,800);g.fillStyle=css('--line');g.fillRect(0,730,600,70);
+  g.fillStyle=css(s.color);for(const q of s.pipes){g.fillRect(q.x,0,104,q.h);g.fillRect(q.x,q.h+q.gap,104,730-q.h-q.gap)}
+  g.fillStyle=css('--fg');g.fillRect(230,s.bird.y,68,48);
+  g.font='bold 40px system-ui';g.fillText(s.alive?s.score:s.score+' · crashed',20,50)}
+if(D.champions){
+  $('arena').innerHTML=AGENTS.map(([,name],i)=>`<div class="card"><h2>${name}</h2><canvas id="c${i}" width="600" height="800" role="img" aria-label="${name} agent flying"></canvas></div>`).join('');
+  const cols=['220','200','180','160','140'],names={baseline_fixed:'Raw inputs, fixed gap',baseline_random:'Raw inputs, random gap',extended_fixed:'Extended inputs, fixed gap',extended_random:'Extended inputs, random gap'};
+  const pct=v=>Math.round(v*100);
+  $('t').innerHTML=`<tr><th>Condition</th>${cols.map(c=>`<th>${c} px</th>`).join('')}</tr>`+Object.entries(D.conditions).map(([k,c])=>`<tr><td>${names[k]}</td>${cols.map(g=>{const [m,l,h]=c.test[g];return `<td>${pct(m)}%<br><small>[${pct(l)}, ${pct(h)}]</small></td>`}).join('')}</tr>`).join('');
+  for(const id of ['gap','noise'])$(id).oninput=e=>{$(id[0]+'v').textContent=e.target.value;reset()};
+  $('reset').onclick=reset;$('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume':'Pause'};
+  let prev=0,acc=0;const loop=t=>{acc+=Math.min(t-prev,200);prev=t;
+    for(;acc>=1000/30;acc-=1000/30){if(paused)continue;
+      for(const s of agents)if(s.alive)s.alive=step(s,+$('gap').value,+$('noise').value);
+      if(agents.every(s=>!s.alive))reset()}
+    agents.forEach(draw);requestAnimationFrame(loop)};
+  reset();requestAnimationFrame(loop)}
 </script></body></html>
