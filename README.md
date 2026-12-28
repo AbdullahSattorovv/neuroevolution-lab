@@ -1,6 +1,6 @@
 # NEAT Flappy Bird AI
 
-[![Python CI](https://github.com/Abdullah6446469/AI-trained-Game/actions/workflows/ci.yml/badge.svg)](https://github.com/Abdullah6446469/AI-trained-Game/actions/workflows/ci.yml)
+[![Python CI](https://github.com/AbdullahSattorovv/AI-trained-Game/actions/workflows/ci.yml/badge.svg)](https://github.com/AbdullahSattorovv/AI-trained-Game/actions/workflows/ci.yml)
 
 Modular neuroevolution (NEAT) training, deterministic evaluation, and replay harness for Flappy Bird built with `neat-python` and `pygame`.
 
