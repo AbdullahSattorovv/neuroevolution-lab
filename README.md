@@ -1,10 +1,28 @@
-# NEAT Flappy Bird AI
+# Neuroevolution Lab
 
-[![Python CI](https://github.com/AbdullahSattorovv/AI-trained-Game/actions/workflows/ci.yml/badge.svg)](https://github.com/AbdullahSattorovv/AI-trained-Game/actions/workflows/ci.yml)
+How well does an evolved agent cope with conditions it never trained on? NEAT on Flappy Bird, with a robustness benchmark and an [interactive demo](https://abdullahsattorovv.github.io/neuroevolution-lab/).
+
+[![Python CI](https://github.com/AbdullahSattorovv/neuroevolution-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/AbdullahSattorovv/neuroevolution-lab/actions/workflows/ci.yml)
 
 Modular neuroevolution (NEAT) training, deterministic evaluation, and replay harness for Flappy Bird built with `neat-python` and `pygame`.
 
 > **Attribution:** Core Flappy Bird physics and NEAT baseline follow Tech With Tim's NEAT Flappy Bird implementation (`flappy_bird.py`), refactored into a testable Python package (`src/neat_flappy/`) with procedural sprite rendering fallback, headless CI execution, deterministic RNG seeding, and collision-loop fixes.
+
+## Robustness benchmark
+
+Solve rate (score 50) on 40 unseen pipe sequences. Training rows average 5 training seeds.
+
+| Policy | Gap 200 (training) | Gap 180 | Gap 160 |
+|---|---|---|---|
+| Fitness target 100 | 70.5% | 40.0% | 18.0% |
+| Fitness target 1000 | 83.5% | 40.0% | 18.0% |
+| Committed `best.pickle` | 20.0% | 10.0% | 0.0% |
+
+A stricter target helped at the training gap, but not at narrower gaps. The gain at gap 200 comes from one of the 5 seeds, so treat it as a lead to investigate, not a conclusion. Reproduce with `python -m neat_flappy.benchmark` (about 5 minutes).
+
+## What the agent learned
+
+The committed network is a single `tanh` neuron using the distances to the two pipe edges. Bird height has no connection.
 
 ## Key Improvements
 

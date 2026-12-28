@@ -1,0 +1,44 @@
+{
+  "100": {
+    "200": {
+      "mean_score": 40.894999999999996,
+      "solve_rate": 0.705
+    },
+    "180": {
+      "mean_score": 21.405,
+      "solve_rate": 0.4
+    },
+    "160": {
+      "mean_score": 10.370000000000001,
+      "solve_rate": 0.18
+    }
+  },
+  "1000": {
+    "200": {
+      "mean_score": 44.575,
+      "solve_rate": 0.835
+    },
+    "180": {
+      "mean_score": 21.36,
+      "solve_rate": 0.4
+    },
+    "160": {
+      "mean_score": 10.375,
+      "solve_rate": 0.18
+    }
+  },
+  "committed_model": {
+    "200": {
+      "mean_score": 24.275,
+      "solve_rate": 0.2
+    },
+    "180": {
+      "mean_score": 19.175,
+      "solve_rate": 0.1
+    },
+    "160": {
+      "mean_score": 14.725,
+      "solve_rate": 0.0
+    }
+  }
+}

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neuroevolution Lab: stress-test an evolved agent</title>
+<style>
+:root{--bg:#eef2f7;--fg:#152238;--sky:#cfe3f5;--pipe:#1f6f6b;--bird:#e8a317;--pos:#1f6f6b;--neg:#b4436c;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#101a2c;--fg:#e6edf7;--sky:#1a2a45;--pipe:#4fb3a9;--bird:#ffc44d;--pos:#4fb3a9;--neg:#e2739b;color-scheme:dark}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+main{max-width:920px;margin:auto;padding:24px 16px;display:flex;flex-wrap:wrap;gap:32px}
+header{flex-basis:100%}h1{margin:0;font-size:2rem;line-height:1.15}a{color:var(--pos)}
+canvas{width:100%;max-width:390px;background:var(--sky);border-radius:6px}
+section{flex:1;min-width:280px}
+label{display:block;margin:14px 0}input{width:100%}
+.row{display:grid;grid-template-columns:11em 1fr 4em;gap:8px;align-items:center;font-variant-numeric:tabular-nums}
+.bar{height:10px}button{font:inherit;padding:6px 14px}
+</style></head><body><main>
+<header><h1>Stress-test an evolved agent</h1>
+<p>One neuron, found by NEAT neuroevolution, decides when to flap. Narrow the gap or add sensor noise and watch where it fails. <a href="https://github.com/AbdullahSattorovv/neuroevolution-lab">Code and benchmark</a></p></header>
+<canvas id="c" width="600" height="800" aria-label="Agent flying between pipes"></canvas>
+<section>
+<p id="score" aria-live="off"></p>
+<label>Pipe gap: <b id="gv">200</b> px (trained at 200)<input id="gap" type="range" min="140" max="240" value="200"></label>
+<label>Sensor noise: <b id="nv">0</b> px<input id="noise" type="range" min="0" max="80" value="0"></label>
+<button id="pause">Pause</button> <button id="reset">Restart</button>
+<h2>Inside the decision</h2>
+<div id="why"></div>
+<p>The agent flaps when tanh(sum) exceeds 0.5. Its height input has no connection: evolution dropped it.</p>
+<p>This browser version uses box collisions, so scores differ slightly from the Python benchmark.</p>
+</section></main>
+<script>
+const W={bias:-1.1793397878469318,top:0.3578994677371084,bottom:-0.7519234426683947};
+const $=id=>document.getElementById(id),g=$('c').getContext('2d');
+let bird,pipes,score,best=0,paused=false,last={};
+const newPipe=x=>({x,h:50+Math.floor(Math.random()*400),gap:+$('gap').value,passed:false});
+function reset(){bird={y:350,vel:0,t:0};pipes=[newPipe(700)];score=0}
+function step(){
+  const b=bird;b.t++;
+  let d=b.vel*b.t+1.5*b.t*b.t;d=Math.min(d,16);if(d<0)d-=2;b.y+=d;
+  const p=pipes.length>1&&230>pipes[0].x+84?pipes[1]:pipes[0];
+  const n=+$('noise').value,see=v=>v+(Math.random()*2-1)*n;
+  const y=see(b.y),top=Math.abs(y-p.h),bottom=Math.abs(y-(p.h+p.gap));
+  const sum=W.bias+W.top*top+W.bottom*bottom,out=Math.tanh(sum);
+  last={top,bottom,out,p};
+  if(out>0.5){b.vel=-10.5;b.t=0}
+  let hit=b.y+26>=730||b.y<-50,add=false;
+  for(const q of pipes){q.x-=5;
+    if(274>q.x&&234<q.x+84&&(b.y+4<q.h||b.y+32>q.h+q.gap))hit=true;
+    if(!q.passed&&q.x<230){q.passed=true;add=true}}
+  if(hit){reset();return}
+  if(add){score++;best=Math.max(best,score);pipes.push(newPipe(600))}
+  pipes=pipes.filter(q=>q.x+84>=0);
+}
+function draw(){
+  const css=k=>getComputedStyle(document.documentElement).getPropertyValue(k);
+  g.clearRect(0,0,600,800);g.fillStyle=css('--pipe');
+  for(const q of pipes){g.fillRect(q.x,0,84,q.h);g.fillRect(q.x,q.h+q.gap,84,730-q.h-q.gap)}
+  g.fillRect(0,730,600,70);
+  if(last.p){g.strokeStyle=css('--neg');g.lineWidth=2;g.beginPath();
+    for(const e of [last.p.h,last.p.h+last.p.gap]){g.moveTo(254,bird.y+18);g.lineTo(last.p.x+42,e)}g.stroke()}
+  g.fillStyle=css('--bird');g.beginPath();g.ellipse(254,bird.y+18,24,18,0,0,7);g.fill();
+}
+function explain(){
+  if(last.out===undefined)return;
+  const rows=[['Bias',W.bias],['Distance to top pipe',W.top*last.top],['Distance to bottom',W.bottom*last.bottom]];
+  $('why').innerHTML=rows.map(([k,v])=>`<div class="row"><span>${k}</span><span><div class="bar" style="width:${Math.min(Math.abs(v)/2,100)}%;background:var(--${v<0?'neg':'pos'})"></div></span><span>${v.toFixed(0)}</span></div>`).join('')+`<p><b>${last.out>0.5?'Flap':'Glide'}</b> (output ${last.out.toFixed(2)})</p>`;
+  $('score').textContent=`Score ${score}, best ${best}`;
+}
+$('gap').oninput=e=>{$('gv').textContent=e.target.value;best=0;reset()};
+$('noise').oninput=e=>{$('nv').textContent=e.target.value;best=0;reset()};
+$('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume':'Pause'};
+$('reset').onclick=reset;
+let prev=0,acc=0;
+function loop(t){acc+=Math.min(t-prev,200);prev=t;
+  while(acc>=1000/30){if(!paused)step();acc-=1000/30}
+  draw();explain();requestAnimationFrame(loop)}
+reset();requestAnimationFrame(loop);
+</script></body></html>

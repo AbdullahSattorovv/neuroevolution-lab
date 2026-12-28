@@ -3,8 +3,8 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "neat-flappy-ai"
-version = "0.2.0"
+name = "neuroevolution-lab"
+version = "0.3.0"
 description = "Neuroevolution (NEAT) agent for Flappy Bird with procedural sprite fallback, headless training/evaluation, and reproducible benchmarks."
 readme = "README.md"
 requires-python = ">=3.10"
